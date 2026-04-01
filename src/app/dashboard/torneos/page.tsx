@@ -350,13 +350,21 @@ export default function TorneosDashboardPage() {
             <h2 className="text-2xl font-bold text-gray-900">¡Torneo creado!</h2>
             <p className="text-gray-500">{name}</p>
             {savedId && (
-              <a
-                href={`/torneos/${savedId}`}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-semibold hover:bg-primary-700 transition mt-4"
-              >
-                Ver cuadro público
-                <ArrowRight className="w-4 h-4" />
-              </a>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center mt-4">
+                <a
+                  href={`/dashboard/torneos/${savedId}`}
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-semibold hover:bg-primary-700 transition"
+                >
+                  Cargar resultados
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+                <a
+                  href={`/torneos/${savedId}`}
+                  className="inline-flex items-center gap-2 px-6 py-3 border border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition"
+                >
+                  Ver cuadro público
+                </a>
+              </div>
             )}
             <div>
               <button
