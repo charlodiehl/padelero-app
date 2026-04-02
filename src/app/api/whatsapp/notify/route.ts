@@ -188,7 +188,8 @@ export async function POST(req: NextRequest) {
 // ─── Helper para insertar en notification_logs ──────────────────────────────
 
 async function logNotification(
-  supabase: ReturnType<typeof createClient>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: ReturnType<typeof createClient<any>>,
   params: {
     reservaId: string
     usuarioId: string
