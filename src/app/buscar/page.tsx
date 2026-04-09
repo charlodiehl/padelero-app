@@ -52,7 +52,7 @@ export default function BuscarPage() {
             </div>
             <nav className="hidden md:flex items-center gap-6">
               <a href="/buscar" className="text-primary-600 font-medium">Buscar</a>
-              <a href="#" className="text-gray-600 hover:text-gray-900">Mis reservas</a>
+              <a href="/reservas" className="text-gray-600 hover:text-gray-900">Reservar</a>
               <a href="#" className="text-gray-600 hover:text-gray-900">Perfil</a>
             </nav>
           </div>

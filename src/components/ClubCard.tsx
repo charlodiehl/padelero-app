@@ -1,7 +1,16 @@
 'use client';
 
 import { Club } from '@/types/club';
-import { Star, MapPin, Phone, Instagram, Globe, MessageCircle, Check, X } from 'lucide-react';
+import { Star, MapPin, Phone, Instagram, Globe, MessageCircle, Check, X, CalendarDays } from 'lucide-react';
+
+function toSlug(name: string) {
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
 
 interface ClubCardProps {
   club: Club;
@@ -69,6 +78,17 @@ export function ClubCard({ club }: ClubCardProps) {
             )}
           </div>
         )}
+
+        {/* Reservar CTA */}
+        <div className="mb-3">
+          <a
+            href={`/reservas?club=${toSlug(club.name)}`}
+            className="flex items-center justify-center gap-2 w-full py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
+          >
+            <CalendarDays className="w-4 h-4" />
+            Reservar cancha
+          </a>
+        </div>
 
         {/* Contact Links */}
         <div className="flex gap-2 pt-3 border-t border-gray-100">
