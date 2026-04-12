@@ -57,3 +57,26 @@ export type SlotDisponible = {
   hora_fin: string;
   disponible: boolean;
 };
+
+export type MembershipPlan = {
+  id: string;
+  club_id: string;
+  name: string;
+  sessions: number;
+  price_cents: number;
+  duration_days: number;
+  active: boolean;
+  created_at: string;
+};
+
+export type MemberPass = {
+  id: string;
+  user_id: string;
+  plan_id: string;
+  club_id: string;
+  sessions_remaining: number;
+  expires_at: string;
+  status: 'active' | 'expired' | 'depleted';
+  purchased_at: string;
+  created_at: string;
+};
