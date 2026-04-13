@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Tournament, TournamentParticipant, Match } from '@/types/tournament';
-import { Trophy, ArrowLeft, CheckCircle, Clock, SkipForward } from 'lucide-react';
+import { Trophy, ArrowLeft, CheckCircle, Play } from 'lucide-react';
 
 interface Props {
   params: { id: string };
@@ -15,6 +15,12 @@ interface RoundData {
   matches: Match[];
 }
 
+interface EloUpdate {
+  winner: number;
+  loser: number;
+  change: number;
+}
+
 function getRoundLabel(round: number, totalRounds: number): string {
   const fromEnd = totalRounds - round;
   if (fromEnd === 0) return 'Final';
@@ -24,6 +30,22 @@ function getRoundLabel(round: number, totalRounds: number): string {
   return `Ronda ${round}`;
 }
 
+function StatusBadge({ status }: { status: Tournament['status'] }) {
+  const map: Record<Tournament['status'], { label: string; cls: string }> = {
+    draft:       { label: 'Borrador',     cls: 'bg-gray-100 text-gray-600' },
+    open:        { label: 'Inscripción',  cls: 'bg-blue-100 text-blue-700' },
+    in_progress: { label: 'En curso',     cls: 'bg-yellow-100 text-yellow-700' },
+    completed:   { label: 'Finalizado',   cls: 'bg-green-100 text-green-700' },
+    cancelled:   { label: 'Cancelado',    cls: 'bg-red-100 text-red-600' },
+  };
+  const { label, cls } = map[status] ?? { label: status, cls: 'bg-gray-100 text-gray-600' };
+  return (
+    <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${cls}`}>
+      {label}
+    </span>
+  );
+}
+
 export default function TorneoAdminPage({ params }: Props) {
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [participants, setParticipants] = useState<TournamentParticipant[]>([]);
@@ -31,12 +53,17 @@ export default function TorneoAdminPage({ params }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Start tournament state
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
   // Modal state
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [scoreInput, setScoreInput] = useState('');
   const [winnerId, setWinnerId] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastElo, setLastElo] = useState<EloUpdate | null>(null);
 
   async function loadTournament() {
     const { data: t, error: tErr } = await supabase
@@ -92,55 +119,50 @@ export default function TorneoAdminPage({ params }: Props) {
 
   useEffect(() => { loadTournament(); }, [params.id]);
 
+  async function startTournament() {
+    if (!tournament) return;
+    setStarting(true);
+    setStartError(null);
+    try {
+      const res = await fetch(`/api/torneos/${tournament.id}/start`, { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Error al iniciar el torneo');
+      await loadTournament();
+    } catch (e) {
+      setStartError(e instanceof Error ? e.message : 'Error desconocido');
+    } finally {
+      setStarting(false);
+    }
+  }
+
   function openMatch(match: Match) {
     if (match.status === 'bye' || match.status === 'completed') return;
-    if (!match.player1_id && !match.player2_id) return; // no players yet
+    if (!match.player1_id && !match.player2_id) return;
     setSelectedMatch(match);
     setScoreInput(match.score ?? '');
     setWinnerId(match.winner_id ?? '');
     setSaveError(null);
+    setLastElo(null);
   }
 
   async function saveResult() {
-    if (!selectedMatch || !winnerId) { setSaveError('Seleccioná el ganador'); return; }
+    if (!selectedMatch || !winnerId || !tournament) { setSaveError('Seleccioná el ganador'); return; }
     setSaving(true);
     setSaveError(null);
 
     try {
-      // Update the match
-      const { error: mErr } = await supabase
-        .from('matches')
-        .update({
-          score: scoreInput.trim() || null,
-          winner_id: winnerId,
-          status: 'completed',
-        })
-        .eq('id', selectedMatch.id);
-      if (mErr) throw mErr;
+      const res = await fetch(
+        `/api/torneos/${tournament.id}/matches/${selectedMatch.id}/result`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ winner_id: winnerId, score: scoreInput.trim() || undefined }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Error al guardar el resultado');
 
-      // Advance winner to next round: find next pending match in round+1
-      // Matches are paired: match 1 winner goes to round+1 match 1, match 2 winner also → match 1
-      const nextRound = selectedMatch.round + 1;
-      const nextMatchNumber = Math.ceil(selectedMatch.match_number / 2);
-
-      const { data: nextMatch } = await supabase
-        .from('matches')
-        .select('*')
-        .eq('tournament_id', tournament!.id)
-        .eq('round', nextRound)
-        .eq('match_number', nextMatchNumber)
-        .single();
-
-      if (nextMatch) {
-        // Put winner in the correct slot
-        const isOddMatch = selectedMatch.match_number % 2 === 1;
-        const updateField = isOddMatch ? 'player1_id' : 'player2_id';
-        await supabase
-          .from('matches')
-          .update({ [updateField]: winnerId })
-          .eq('id', nextMatch.id);
-      }
-
+      if (json.elo) setLastElo(json.elo);
       setSelectedMatch(null);
       await loadTournament();
     } catch (e) {
@@ -169,6 +191,7 @@ export default function TorneoAdminPage({ params }: Props) {
   const totalMatches = rounds.flatMap((r) => r.matches);
   const completedCount = totalMatches.filter((m) => m.status === 'completed' || m.status === 'bye').length;
   const pendingCount = totalMatches.filter((m) => m.status === 'pending' && (m.player1_id || m.player2_id)).length;
+  const canStart = tournament.status === 'open' || tournament.status === 'draft';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -182,24 +205,53 @@ export default function TorneoAdminPage({ params }: Props) {
                 <span className="text-sm">Torneos</span>
               </a>
               <span className="text-gray-300 mx-2">/</span>
-              <span className="text-primary-600 font-medium flex items-center gap-1">
+              <span className="text-primary-600 font-medium flex items-center gap-2">
                 <Trophy className="w-4 h-4" />
                 {tournament.name}
               </span>
+              <StatusBadge status={tournament.status} />
             </div>
-            <a
-              href={`/torneos/${tournament.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-primary-600 hover:underline"
-            >
-              Ver vista pública →
-            </a>
+            <div className="flex items-center gap-3">
+              {canStart && (
+                <button
+                  onClick={startTournament}
+                  disabled={starting}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 disabled:opacity-60 transition"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  {starting ? 'Iniciando...' : 'Iniciar torneo'}
+                </button>
+              )}
+              <a
+                href={`/torneos/${tournament.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-primary-600 hover:underline"
+              >
+                Ver vista pública →
+              </a>
+            </div>
           </div>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        {startError && (
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+            {startError}
+          </div>
+        )}
+
+        {lastElo && (
+          <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg px-4 py-3 text-sm flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+            <span>
+              ELO actualizado — ganador <strong>+{lastElo.change} pts</strong>, perdedor <strong>-{lastElo.change} pts</strong>
+            </span>
+            <button onClick={() => setLastElo(null)} className="ml-auto text-green-600 hover:text-green-800">✕</button>
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4">
           <div className="bg-white rounded-xl border border-gray-200 p-4 text-center">
@@ -219,7 +271,11 @@ export default function TorneoAdminPage({ params }: Props) {
         {/* Bracket with clickable matches */}
         <div className="bg-white rounded-xl border border-gray-200 p-6 overflow-x-auto">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            Cuadro — hacé clic en un partido para cargar el resultado
+            {tournament.status === 'in_progress'
+              ? 'Cuadro — hacé clic en un partido para cargar el resultado'
+              : tournament.status === 'completed'
+              ? 'Cuadro final'
+              : 'Vista previa del cuadro'}
           </h2>
           <div className="flex gap-6 min-w-max pb-4">
             {rounds.map((round) => (
@@ -235,6 +291,7 @@ export default function TorneoAdminPage({ params }: Props) {
                 >
                   {round.matches.map((match) => {
                     const canEdit =
+                      tournament.status === 'in_progress' &&
                       match.status !== 'bye' &&
                       match.status !== 'completed' &&
                       (!!match.player1_id || !!match.player2_id);
@@ -291,6 +348,16 @@ export default function TorneoAdminPage({ params }: Props) {
             ))}
           </div>
         </div>
+
+        {tournament.status === 'completed' && (
+          <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center">
+            <Trophy className="w-10 h-10 text-yellow-500 mx-auto mb-2" />
+            <h3 className="text-lg font-bold text-green-800">¡Torneo finalizado!</h3>
+            <p className="text-sm text-green-700 mt-1">
+              Todos los partidos fueron completados. Los ELOs de los jugadores ya fueron actualizados.
+            </p>
+          </div>
+        )}
       </main>
 
       {/* Result Modal */}
