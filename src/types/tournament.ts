@@ -1,4 +1,4 @@
-export type TournamentFormat = 'single_elimination' | 'double_elimination' | 'round_robin';
+export type TournamentFormat = 'single_elimination' | 'double_elimination' | 'round_robin' | 'americano' | 'mexicano';
 export type TournamentStatus = 'draft' | 'open' | 'in_progress' | 'completed' | 'cancelled';
 export type MatchStatus = 'pending' | 'in_progress' | 'completed' | 'bye';
 
@@ -69,4 +69,39 @@ export interface GeneratedRound {
   round_number: number;
   label: string;
   matches: GeneratedMatch[];
+}
+
+// ── Americano / Mexicano ────────────────────────────────────────────────────
+
+export interface AmericanoRound {
+  id: string;
+  tournament_id: string;
+  ronda_numero: number;
+  player1_id: string;
+  player2_id: string;
+  player3_id: string;
+  player4_id: string;
+  // joined names (populated by API)
+  player1_name?: string;
+  player2_name?: string;
+  player3_name?: string;
+  player4_name?: string;
+  score_a: number | null;
+  score_b: number | null;
+  cancha_id: string | null;
+  estado: 'pending' | 'completed';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AmericanoStanding {
+  id: string;
+  tournament_id: string;
+  player_id: string;
+  player_name?: string; // joined
+  puntos: number;
+  partidos_jugados: number;
+  games_won: number;
+  games_lost: number;
+  posicion: number | null;
 }
