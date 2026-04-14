@@ -11,12 +11,21 @@ export function ClubCard({ club }: ClubCardProps) {
   const availableCourts = club.courts?.filter(c => c.available).length ?? 0;
   const totalCourts = club.courts?.length ?? 0;
 
+  // Generar slug básico del nombre si no lo tiene la data
+  const slug = (club as Club & { slug?: string }).slug
+    ?? club.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
       {/* Header */}
       <div className="p-5">
         <div className="flex justify-between items-start mb-2">
-          <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">{club.name}</h3>
+          <a
+            href={`/club/${slug}`}
+            className="text-lg font-semibold text-gray-900 hover:text-primary-600 transition-colors line-clamp-2"
+          >
+            {club.name}
+          </a>
           <div className="flex items-center gap-1 bg-primary-50 px-2 py-1 rounded-full shrink-0 ml-2">
             <Star className="w-4 h-4 text-primary-600 fill-primary-600" />
             <span className="text-sm font-medium text-primary-700">{club.rating.toFixed(1)}</span>
