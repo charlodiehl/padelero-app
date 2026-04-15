@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { ReferidosBanner } from '@/components/ReferidosBanner';
 
 export const metadata: Metadata = {
   title: 'Padelero - Encontrá tu club de pádel',
@@ -14,6 +15,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className="min-h-screen bg-gray-50">
+        <ReferidosBanner />
         {children}
       </body>
     </html>
