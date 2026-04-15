@@ -4,7 +4,7 @@
  * SSR + metadata para indexación Google.
  * Sin login requerido — acceso público.
  *
- * Feature: PAD-39
+ * Feature: PAD-39 (perfil base) + PAD-212 (estadísticas avanzadas)
  */
 
 import { Metadata } from 'next';
@@ -12,6 +12,7 @@ import { notFound } from 'next/navigation';
 import { Trophy, Target, TrendingUp, User } from 'lucide-react';
 import { PlayerEloChart } from '@/components/PlayerEloChart';
 import { ShareButton } from './ShareButton';
+import { ProfileTabs } from './ProfileTabs';
 import type { PlayerProfile } from '@/app/api/jugadores/[username]/route';
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://padelero.app';
@@ -81,6 +82,128 @@ export default async function PlayerProfilePage({ params }: Props) {
   const initials = getInitials(profile.email);
   const eloCategory = getEloCategory(profile.bestRating);
 
+  // Contenido del tab "Perfil" (server-rendered)
+  const profileContent = (
+    <div className="space-y-5">
+      {/* Stats */}
+      <div className="grid grid-cols-4 gap-3">
+        <StatCard
+          icon={<Trophy className="w-4 h-4 text-yellow-500" />}
+          label="ELO"
+          value={profile.bestRating.toString()}
+          highlight
+        />
+        <StatCard
+          icon={<Target className="w-4 h-4 text-blue-500" />}
+          label="Partidos"
+          value={profile.stats.gamesPlayed.toString()}
+        />
+        <StatCard
+          icon={<TrendingUp className="w-4 h-4 text-emerald-500" />}
+          label="Victorias"
+          value={profile.stats.wins.toString()}
+        />
+        <StatCard
+          icon={<User className="w-4 h-4 text-gray-400" />}
+          label="Win%"
+          value={`${profile.stats.winrate}%`}
+          valueColor={
+            profile.stats.winrate >= 60
+              ? 'text-emerald-600'
+              : profile.stats.winrate >= 40
+              ? 'text-gray-700'
+              : 'text-red-500'
+          }
+        />
+      </div>
+
+      {/* Gráfico ELO */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+        <h2 className="text-sm font-semibold text-gray-700 mb-4">Evolución ELO — últimos 30 días</h2>
+        <PlayerEloChart data={profile.eloHistory} height={120} />
+      </div>
+
+      {/* Historial de partidos */}
+      {profile.recentMatches.length > 0 && (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-50">
+            <h2 className="text-sm font-semibold text-gray-700">Últimos partidos</h2>
+          </div>
+          <ul className="divide-y divide-gray-50">
+            {profile.recentMatches.map((match) => (
+              <li key={match.id} className="flex items-center justify-between px-5 py-3">
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      match.result === 'win' ? 'bg-emerald-500' : 'bg-red-400'
+                    }`}
+                  />
+                  <div>
+                    <p className="text-sm font-medium text-gray-800">
+                      {match.result === 'win' ? 'Victoria' : 'Derrota'}
+                      <span className="ml-2 text-xs text-gray-400 font-normal bg-gray-100 px-1.5 py-0.5 rounded">
+                        {match.category}
+                      </span>
+                    </p>
+                    <p className="text-xs text-gray-400 mt-0.5">{formatDate(match.date)}</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-gray-800">
+                    {match.eloAfter} ELO
+                  </p>
+                  <p
+                    className={`text-xs font-medium ${
+                      match.eloChange >= 0 ? 'text-emerald-600' : 'text-red-500'
+                    }`}
+                  >
+                    {match.eloChange >= 0 ? '+' : ''}{match.eloChange}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Sin partidos todavía */}
+      {profile.recentMatches.length === 0 && (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-400 text-sm">
+          Todavía no hay partidos registrados.
+        </div>
+      )}
+
+      {/* Clubs */}
+      {profile.clubs.length > 1 && (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-50">
+            <h2 className="text-sm font-semibold text-gray-700">Clubs</h2>
+          </div>
+          <ul className="divide-y divide-gray-50">
+            {profile.clubs.map((club) => (
+              <li key={club.clubId} className="flex items-center justify-between px-5 py-3">
+                <div>
+                  <p className="text-sm text-gray-600 font-mono text-xs">{club.clubId.slice(0, 8)}…</p>
+                  <p className="text-xs text-gray-400">Cat. {club.category}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold text-emerald-600">{club.eloRating}</p>
+                  <p className="text-xs text-gray-400">{club.gamesPlayed} partidos</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Footer */}
+      <p className="text-center text-xs text-gray-400 pb-4">
+        Perfil público en{' '}
+        <a href="/" className="text-emerald-600 hover:underline">Padelero.app</a>
+      </p>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -107,124 +230,8 @@ export default async function PlayerProfilePage({ params }: Props) {
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
-        {/* Stats */}
-        <div className="grid grid-cols-4 gap-3">
-          <StatCard
-            icon={<Trophy className="w-4 h-4 text-yellow-500" />}
-            label="ELO"
-            value={profile.bestRating.toString()}
-            highlight
-          />
-          <StatCard
-            icon={<Target className="w-4 h-4 text-blue-500" />}
-            label="Partidos"
-            value={profile.stats.gamesPlayed.toString()}
-          />
-          <StatCard
-            icon={<TrendingUp className="w-4 h-4 text-emerald-500" />}
-            label="Victorias"
-            value={profile.stats.wins.toString()}
-          />
-          <StatCard
-            icon={<User className="w-4 h-4 text-gray-400" />}
-            label="Win%"
-            value={`${profile.stats.winrate}%`}
-            valueColor={
-              profile.stats.winrate >= 60
-                ? 'text-emerald-600'
-                : profile.stats.winrate >= 40
-                ? 'text-gray-700'
-                : 'text-red-500'
-            }
-          />
-        </div>
-
-        {/* Gráfico ELO */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Evolución ELO — últimos 30 días</h2>
-          <PlayerEloChart data={profile.eloHistory} height={120} />
-        </div>
-
-        {/* Historial de partidos */}
-        {profile.recentMatches.length > 0 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-50">
-              <h2 className="text-sm font-semibold text-gray-700">Últimos partidos</h2>
-            </div>
-            <ul className="divide-y divide-gray-50">
-              {profile.recentMatches.map((match) => (
-                <li key={match.id} className="flex items-center justify-between px-5 py-3">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        match.result === 'win' ? 'bg-emerald-500' : 'bg-red-400'
-                      }`}
-                    />
-                    <div>
-                      <p className="text-sm font-medium text-gray-800">
-                        {match.result === 'win' ? 'Victoria' : 'Derrota'}
-                        <span className="ml-2 text-xs text-gray-400 font-normal bg-gray-100 px-1.5 py-0.5 rounded">
-                          {match.category}
-                        </span>
-                      </p>
-                      <p className="text-xs text-gray-400 mt-0.5">{formatDate(match.date)}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-semibold text-gray-800">
-                      {match.eloAfter} ELO
-                    </p>
-                    <p
-                      className={`text-xs font-medium ${
-                        match.eloChange >= 0 ? 'text-emerald-600' : 'text-red-500'
-                      }`}
-                    >
-                      {match.eloChange >= 0 ? '+' : ''}{match.eloChange}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Sin partidos todavía */}
-        {profile.recentMatches.length === 0 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-400 text-sm">
-            Todavía no hay partidos registrados.
-          </div>
-        )}
-
-        {/* Clubs */}
-        {profile.clubs.length > 1 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-50">
-              <h2 className="text-sm font-semibold text-gray-700">Clubs</h2>
-            </div>
-            <ul className="divide-y divide-gray-50">
-              {profile.clubs.map((club) => (
-                <li key={club.clubId} className="flex items-center justify-between px-5 py-3">
-                  <div>
-                    <p className="text-sm text-gray-600 font-mono text-xs">{club.clubId.slice(0, 8)}…</p>
-                    <p className="text-xs text-gray-400">Cat. {club.category}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-emerald-600">{club.eloRating}</p>
-                    <p className="text-xs text-gray-400">{club.gamesPlayed} partidos</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Footer */}
-        <p className="text-center text-xs text-gray-400 pb-4">
-          Perfil público en{' '}
-          <a href="/" className="text-emerald-600 hover:underline">Padelero.app</a>
-        </p>
-      </div>
+      {/* Tabs: Perfil + Estadísticas */}
+      <ProfileTabs userId={profile.userId} profileContent={profileContent} />
     </div>
   );
 }
